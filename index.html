@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mon EDT">
+<title>Mon Emploi du Temps</title>
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#ffffff; --text:#1c1e21; --muted:#6b7280; --border:#e5e7eb; --accent:#4f7cff;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --bg:#15171c; --panel:#1e2128; --text:#eceef1; --muted:#9aa0aa; --border:#2c2f37; }
+}
+:root[data-theme="dark"]{ --bg:#15171c; --panel:#1e2128; --text:#eceef1; --muted:#9aa0aa; --border:#2c2f37; }
+*{box-sizing:border-box;}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--panel);border-bottom:1px solid var(--border);padding:10px 14px;}
+h1{font-size:16px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;}
+#syncdot{font-size:11px;color:var(--muted);}
+nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.navbtn{border:1px solid var(--border);background:var(--bg);color:var(--text);padding:6px 12px;border-radius:20px;font-size:13px;cursor:pointer;white-space:nowrap;}
+.navbtn.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.navbtn.addbtn{background:transparent;color:var(--accent);border-style:dashed;}
+main{padding:14px;max-width:1000px;margin:0 auto;overflow-x:auto;}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;}
+.btn{background:var(--accent);color:#fff;border:none;padding:8px 14px;border-radius:8px;font-size:13px;cursor:pointer;}
+.btn.secondary{background:var(--panel);color:var(--text);border:1px solid var(--border);}
+.weeknav{display:flex;align-items:center;gap:10px;}
+.weeknav button{border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:14px;}
+.weeklabel{font-size:13px;font-weight:600;min-width:150px;text-align:center;}
+.gridouter{position:relative;display:inline-block;max-width:100%;}
+.gridwrap{overflow:hidden;background:var(--panel);border:1px solid var(--border);border-radius:10px;display:block;padding-bottom:18px;}
+.grid{display:grid;}
+.dayhead{padding:8px 4px;text-align:center;font-size:12px;font-weight:600;border-bottom:1px solid var(--border);border-left:1px solid var(--border);}
+.dayhead small{display:block;font-weight:400;color:var(--muted);}
+.dayhead.today{color:var(--accent);}
+.corner{border-bottom:1px solid var(--border);}
+.gutter{position:relative;border-right:1px solid var(--border);}
+.gutter span{position:absolute;right:4px;transform:translateY(-50%);font-size:10px;color:var(--muted);}
+.daycol{position:relative;border-left:1px solid var(--border);}
+.ev{position:absolute;left:2px;right:2px;border-radius:6px;padding:3px 5px;font-size:11px;overflow:hidden;cursor:pointer;line-height:1.25;box-shadow:0 1px 2px rgba(0,0,0,.15);}
+.ev b{display:block;font-size:11px;}
+.ev{cursor:grab;}
+.ev-resize{position:absolute;left:0;right:0;bottom:0;height:7px;cursor:ns-resize;}
+.ev-resize:hover{background:rgba(0,0,0,.15);}
+.resize-r{position:absolute;top:8px;right:0;width:8px;height:calc(100% - 16px);cursor:ew-resize;z-index:6;border-radius:4px;}
+.resize-l{position:absolute;top:8px;left:0;width:8px;height:calc(100% - 16px);cursor:ew-resize;z-index:6;border-radius:4px;}
+.resize-b{position:absolute;left:8px;bottom:0;height:8px;width:calc(100% - 16px);cursor:ns-resize;z-index:6;border-radius:4px;}
+.resize-t{position:absolute;left:8px;top:0;height:8px;width:calc(100% - 16px);cursor:ns-resize;z-index:6;border-radius:4px;}
+.resize-c{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;z-index:7;border-radius:0 0 8px 0;background:linear-gradient(135deg,transparent 55%,var(--accent) 55%);opacity:.6;}
+.resize-r:hover,.resize-l:hover,.resize-b:hover,.resize-t:hover{background:var(--accent);opacity:.35;}
+.resize-c:hover{opacity:1;}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:13px;z-index:200;box-shadow:0 4px 12px rgba(0,0,0,.25);opacity:0;transition:opacity .25s;pointer-events:none;max-width:85vw;text-align:center;}
+.swatch{transition:transform .1s;}
+.swatch:active{transform:scale(.9);}
+.list{display:flex;flex-direction:column;gap:14px;}
+.grouptitle{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;margin:4px 0 -4px;}
+.cards{display:flex;flex-direction:column;gap:8px;}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}
+.card.flash{outline:2px solid var(--accent);}
+.card .info b{display:block;font-size:14px;}
+.card .info span{font-size:12px;color:var(--muted);}
+.card .actions{display:flex;gap:6px;}
+.iconbtn{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer;}
+.empty{color:var(--muted);font-size:13px;padding:20px 0;text-align:center;}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;}
+.overlay.open{display:flex;}
+.modal{background:var(--panel);border-radius:12px;padding:18px;width:100%;max-width:380px;max-height:90vh;overflow:auto;}
+.modal h2{margin:0 0 12px;font-size:16px;}
+.field{margin-bottom:10px;}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;}
+.field input,.field select,.field textarea{width:100%;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;}
+.row2{display:flex;gap:8px;}
+.row2 .field{flex:1;}
+.modalbtns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>📅 Mon Emploi du Temps <span style="display:flex;gap:8px;align-items:center;font-weight:400;"><button class="iconbtn" id="syncdot" onclick="openSyncModal()">local</button><button class="iconbtn" onclick="exportData()">⬇️ Exporter</button><label class="iconbtn" style="cursor:pointer;margin:0;">⬆️ Importer<input type="file" accept=".json" style="display:none" onchange="importData(event)"></label></span></h1>
+  <nav id="nav"></nav>
+</header>
+<main id="main"></main>
+<div id="toast"></div>
+<div class="overlay" id="overlay"><div class="modal" id="modalBody"></div></div>
+
+<script>
+const DAYS_SHORT=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+const MONTHS=['jan.','fév.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const START_H=8, END_H=24;
+const HOURS=END_H-START_H;
+let gridSize = JSON.parse(localStorage.getItem('edt_gridsize')||'null') || {colW:100, hourPx:40};
+
+// Données de départ : utilisées seulement sur un appareil qui n'a encore rien enregistré.
+const SEED_DATA = {"categories":[{"id":"cours","name":"Cours","color":"#4f7cff"},{"id":"revision","name":"Révision","color":"#22b573"},{"id":"devoir","name":"Devoir","color":"#f5a623"},{"id":"perso","name":"Perso","color":"#e0457b"},{"id":"evenement","name":"Événement","color":"#8b5cf6"},{"id":"c1790591402637","name":"Math","color":"#ff6b6b"},{"id":"c1790591588220","name":"Physique","color":"#b197fc"},{"id":"c1790591786786","name":"Anglais","color":"#fff08f"},{"id":"c1790591884743","name":"Chinois","color":"#ffd43b"},{"id":"c1790592000377","name":"Chimie","color":"#8ce99a"},{"id":"c1790592091030","name":"SII","color":"#436dea"},{"id":"c1790592247083","name":"Français","color":"#ffd6a5"},{"id":"c1790592489068","name":"Info","color":"#eea8ff"},{"id":"c1790593291399","name":"Sport","color":"#1b820d"}],"events":[{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-09-29","start":"08:00","end":"10:00","notes":"","recurrence":"weekly","color":"#ff6b6b","color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790591424307"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-09-28","start":"15:40","end":"17:40","notes":"","recurrence":"weekly","color":"#ff6b6b","color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790591458256"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-09-28","start":"08:00","end":"10:00","notes":"","recurrence":"weekly","color":"#ff6b6b","color2":null,"pattern":"rien","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1790591482289"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-10-01","start":"08:00","end":"10:00","notes":"","recurrence":"weekly","color":"#ff6b6b","color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790591517307"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-10-02","start":"11:20","end":"12:20","notes":"","recurrence":"weekly","color":"#ff6b6b","color2":null,"pattern":"rien","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1790591540573"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-10-02","start":"15:40","end":"16:40","notes":"","recurrence":"weekly","color":"#ff6b6b","color2":null,"pattern":"rien","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1790591566444"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-09-29","start":"14:00","end":"16:00","notes":"TP","recurrence":"weekly","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790591639160"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-09-30","start":"08:00","end":"10:00","notes":"","recurrence":"weekly","color":"#a486fe","color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790591677174","exceptions":["2026-11-11"]},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-10-02","start":"08:00","end":"11:20","notes":"","recurrence":"weekly","color":"#b197fc","color2":null,"pattern":"rien","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1790591717120"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-09-30","start":"13:30","end":"14:30","notes":"","recurrence":"weekly","color":"#b197fc","color2":null,"pattern":"rien","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1790591753179","exceptions":["2026-11-11"]},{"title":"Anglais","matiere":"","categoryId":"c1790591786786","date":"2026-09-28","start":"13:30","end":"14:30","notes":"","recurrence":"weekly","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790591840104"},{"title":"Anglais","matiere":"","categoryId":"c1790591786786","date":"2026-09-30","start":"14:30","end":"15:30","notes":"","recurrence":"weekly","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790591865853","exceptions":["2026-11-11"]},{"title":"Chinois","matiere":"","categoryId":"c1790591884743","date":"2026-09-30","start":"15:30","end":"16:30","notes":"","recurrence":"weekly","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790591985266","exceptions":["2026-11-11"]},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-09-29","start":"16:00","end":"18:00","notes":"","recurrence":"weekly","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790592022864"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-10-01","start":"10:20","end":"12:20","notes":"","recurrence":"weekly","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790592044451"},{"title":"SII","matiere":"","categoryId":"c1790592091030","date":"2026-09-28","start":"14:30","end":"15:30","notes":"","recurrence":"weekly","color":"#4f7cff","color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790592112976"},{"title":"SII","matiere":"","categoryId":"c1790592091030","date":"2026-09-28","start":"10:20","end":"11:20","notes":"","recurrence":"weekly","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790592141430"},{"title":"SII","matiere":"","categoryId":"c1790592091030","date":"2026-10-02","start":"13:30","end":"15:30","notes":"","recurrence":"weekly","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790592168677"},{"title":"Français","matiere":"","categoryId":"c1790592247083","date":"2026-09-29","start":"10:20","end":"12:20","notes":"","recurrence":"weekly","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790592262297"},{"title":"Info","matiere":"","categoryId":"c1790592489068","date":"2026-09-30","start":"10:20","end":"12:20","notes":"","recurrence":"weekly","color":"#eea8ff","color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790592330208","exceptions":["2026-11-11"]},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-09-29","start":"18:00","end":"20:00","notes":"","recurrence":"weekly","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"fin","id":"local1790592561916"},{"title":"Physique","matiere":"","categoryId":"revision","date":"2026-09-29","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"points","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790592742652"},{"title":"SII","matiere":"","categoryId":"revision","date":"2026-09-28","start":"17:40","end":"18:40","notes":"","recurrence":"none","color":"#4f7cff","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1790593052150"},{"title":"Sport","matiere":"","categoryId":"revision","date":"2026-09-28","start":"19:30","end":"20:00","notes":"","recurrence":"weekly","color":"#9bf6ff","color2":null,"pattern":"rien","degrade":true,"pastelOn":false,"borderW":"tresgros","hatchW":"gros","id":"local1790593208475"},{"title":"Sport","matiere":"Dcitée","categoryId":"c1790593291399","date":"2026-10-01","start":"14:00","end":"16:00","notes":"","recurrence":"weekly","color":"#4f7cff","color2":null,"pattern":"hachure1","degrade":false,"pastelOn":false,"borderW":"tresgros","hatchW":"gros","id":"local1790593322466"},{"title":"Anglais","matiere":"","categoryId":"revision","date":"2026-09-30","start":"16:30","end":"17:10","notes":"","recurrence":"weekly","color":"#ffe066","color2":null,"pattern":"hachure1","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790593511442","exceptions":["2026-11-11"]},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-09-28","start":"20:00","end":"21:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"points","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790593748324"},{"title":"Physique","matiere":"","categoryId":"revision","date":"2026-09-28","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"points","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790593776473"},{"title":"Physique","matiere":"","categoryId":"revision","date":"2026-10-01","start":"16:00","end":"17:30","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790594227915"},{"title":"Info","matiere":"","categoryId":"revision","date":"2026-09-29","start":"20:40","end":"21:00","notes":"","recurrence":"weekly","color":"#ffc6ff","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790681992450"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-09-30","start":"22:10","end":"23:20","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"points","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1790682477695"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-09-29","start":"22:40","end":"23:15","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1790781941150"},{"title":"Anglais","matiere":"","categoryId":"revision","date":"2026-09-29","start":"22:50","end":"23:30","notes":"","recurrence":"none","color":"#ffe066","color2":null,"pattern":"rien","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1790782003235"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-09-30","start":"17:40","end":"18:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1790782050858"},{"title":"Anglais","matiere":"","categoryId":"evenement","date":"2026-10-07","start":"18:00","end":"19:00","notes":"","recurrence":"none","color":"#ff00ff","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1790782318219"},{"title":"Chimie","matiere":"","categoryId":"revision","date":"2026-09-30","start":"20:00","end":"22:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1790782410561"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-10-01","start":"20:00","end":"21:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1790782676776"},{"title":"Chimie","matiere":"","categoryId":"revision","date":"2026-10-08","start":"22:10","end":"23:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1790866036880"},{"title":"Math","matiere":"","categoryId":"evenement","date":"2026-10-05","start":"11:20","end":"12:20","notes":"","recurrence":"none","color":"#ff4dff","color2":null,"pattern":"hachure1","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791042852734"},{"title":"Chimie","matiere":"","categoryId":"evenement","date":"2026-10-12","start":"11:20","end":"12:20","notes":"","recurrence":"none","color":"#ff00ff","color2":null,"pattern":"hachure1","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791043052209"},{"title":"Physique","matiere":"","categoryId":"evenement","date":"2026-10-15","start":"19:10","end":"20:10","notes":"","recurrence":"none","color":"#ff4dff","color2":null,"pattern":"hachure1","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791043100993"},{"title":"Chimie","matiere":"","categoryId":"devoir","date":"2026-10-10","start":"08:00","end":"10:00","notes":"","recurrence":"none","color":"#ffa94d","color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"tresgros","hatchW":"moyen","id":"local1791043226381"},{"title":"Math","matiere":"","categoryId":"devoir","date":"2026-10-10","start":"10:00","end":"12:00","notes":"","recurrence":"none","color":"#ffa94d","color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"tresgros","hatchW":"moyen","id":"local1791043255537"},{"title":"Physique","matiere":"","categoryId":"revision","date":"2026-10-08","start":"16:30","end":"17:30","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791043459328"},{"title":"Chimie","matiere":"","categoryId":"revision","date":"2026-10-05","start":"17:40","end":"19:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791043649218"},{"title":"Chimie","matiere":"","categoryId":"revision","date":"2026-10-05","start":"23:00","end":"23:15","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1791043784205"},{"title":"Anglais","matiere":"","categoryId":"revision","date":"2026-10-05","start":"22:10","end":"23:00","notes":"","recurrence":"none","color":"#ffe066","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791043829704"},{"title":"Anglais","matiere":"","categoryId":"revision","date":"2026-10-05","start":"22:10","end":"23:00","notes":"","recurrence":"none","color":"#ffe066","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791043864623"},{"title":"Chimie","matiere":"","categoryId":"revision","date":"2026-10-06","start":"13:20","end":"13:50","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791044015292"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-10-08","start":"18:00","end":"19:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791044493041"},{"title":"Chimie","matiere":"","categoryId":"revision","date":"2026-10-08","start":"19:30","end":"20:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791044528341"},{"title":"PPhysique","matiere":"","categoryId":"revision","date":"2026-10-08","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791044604302"},{"title":"Physique","matiere":"","categoryId":"revision","date":"2026-10-09","start":"16:40","end":"17:40","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791044954835"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-10-09","start":"18:00","end":"19:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791044983126"},{"title":"Chimie","matiere":"","categoryId":"revision","date":"2026-10-09","start":"20:00","end":"21:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791045021508"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-10-09","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791045054391"},{"title":"Chimie","matiere":"","categoryId":"revision","date":"2026-10-04","start":"09:00","end":"10:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791045198745"},{"title":"Physique","matiere":"","categoryId":"revision","date":"2026-10-04","start":"10:00","end":"11:30","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791045223937"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-10-04","start":"16:00","end":"17:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791045286401"},{"title":"Physique","matiere":"","categoryId":"revision","date":"2026-10-04","start":"17:00","end":"18:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791045319975"},{"title":"SII","matiere":"","categoryId":"revision","date":"2026-10-04","start":"18:00","end":"19:00","notes":"","recurrence":"none","color":"#4f7cff","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791045405637"},{"title":"LAST revision","matiere":"","categoryId":"revision","date":"2026-10-09","start":"22:10","end":"23:00","notes":"","recurrence":"none","color":"#4f7cff","color2":"#9BF6FF","pattern":"points","degrade":true,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1791437693352"},{"title":"Cléa","matiere":"","categoryId":"perso","date":"2026-10-10","start":"17:30","end":"23:59","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"gros","hatchW":"moyen","id":"local1791437743390"},{"title":"Cléa","matiere":"","categoryId":"perso","date":"2026-10-11","start":"00:01","end":"13:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1791437772664"},{"title":"Anglais","matiere":"","categoryId":"revision","date":"2026-10-10","start":"13:00","end":"14:00","notes":"","recurrence":"none","color":"#ffe066","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791437818442"},{"title":"Physique","matiere":"","categoryId":"revision","date":"2026-10-10","start":"14:00","end":"15:30","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791437869319"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-10-10","start":"15:30","end":"16:30","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791437981724"},{"title":"SII","matiere":"","categoryId":"revision","date":"2026-10-12","start":"18:00","end":"19:00","notes":"","recurrence":"none","color":"#4dabf7","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739164656"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-10-12","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739199870"},{"title":"Chimie","matiere":"","categoryId":"revision","date":"2026-10-12","start":"20:00","end":"21:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739233662"},{"title":"Physique","matiere":"","categoryId":"revision","date":"2026-10-12","start":"22:00","end":"22:40","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791739263806"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-10-13","start":"22:00","end":"23:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739331291"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-10-14","start":"17:30","end":"18:30","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739423680"},{"title":"Chimie","matiere":"","categoryId":"revision","date":"2026-10-14","start":"18:30","end":"19:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739459226"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-10-14","start":"20:00","end":"21:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739481208"},{"title":"Physique","matiere":"","categoryId":"revision","date":"2026-10-14","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739513250"},{"title":"SII","matiere":"","categoryId":"revision","date":"2026-10-13","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#748ffc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739563194"},{"title":"Français","matiere":"","categoryId":"revision","date":"2026-10-15","start":"13:00","end":"14:00","notes":"","recurrence":"none","color":"#ffd6a5","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739673528"},{"title":"Physique","matiere":"","categoryId":"revision","date":"2026-10-15","start":"15:00","end":"16:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739716514"},{"title":"SII","matiere":"","categoryId":"revision","date":"2026-10-15","start":"20:40","end":"21:00","notes":"","recurrence":"none","color":"#748ffc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1791739856644"},{"title":"SII","matiere":"","categoryId":"revision","date":"2026-10-15","start":"22:00","end":"22:40","notes":"","recurrence":"none","color":"#748ffc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739884342"},{"title":"Math","matiere":"","categoryId":"revision","date":"2026-10-15","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739920224"},{"title":"Anglais","matiere":"","categoryId":"revision","date":"2026-10-16","start":"17:00","end":"18:00","notes":"","recurrence":"none","color":"#ffe066","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791739972070"},{"title":"SII","matiere":"","categoryId":"revision","date":"2026-10-16","start":"18:00","end":"19:00","notes":"","recurrence":"none","color":"#748ffc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791740020236"},{"title":"SII","matiere":"","categoryId":"revision","date":"2026-10-16","start":"20:00","end":"21:00","notes":"","recurrence":"none","color":"#748ffc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791740102662"},{"title":"Physique","matiere":"","categoryId":"revision","date":"2026-10-16","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791740130636"},{"title":"SII","matiere":"","categoryId":"revision","date":"2026-10-16","start":"22:00","end":"22:40","notes":"","recurrence":"none","color":"#748ffc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791740165544"},{"title":"Anglais","matiere":"","categoryId":"revision","date":"2026-10-16","start":"23:00","end":"23:20","notes":"","recurrence":"none","color":"#ffe066","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791740205340"},{"title":"SII","matiere":"","categoryId":"revision","date":"2026-10-14","start":"23:00","end":"23:20","notes":"","recurrence":"none","color":"#748ffc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791740236686"},{"title":"SII","matiere":"","categoryId":"devoir","date":"2026-10-17","start":"08:00","end":"10:00","notes":"","recurrence":"none","color":"#ffa94d","color2":null,"pattern":"rien","degrade":false,"pastelOn":true,"borderW":"tresgros","hatchW":"moyen","id":"local1791740272894"},{"title":"Anglais","matiere":"","categoryId":"devoir","date":"2026-10-17","start":"10:00","end":"12:00","notes":"","recurrence":"none","color":"#ffa94d","color2":null,"pattern":"rien","degrade":false,"pastelOn":true,"borderW":"tresgros","hatchW":"moyen","id":"local1791740335970"},{"title":"Chimie","matiere":"","categoryId":"revision","date":"2026-10-13","start":"13:15","end":"13:45","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1791740373060"},{"title":"physique","matiere":"","categoryId":"revision","date":"2026-10-15","start":"18:00","end":"19:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1792081916065"},{"title":"Anglais","matiere":"","categoryId":"revision","date":"2026-10-15","start":"22:40","end":"23:05","notes":"","recurrence":"none","color":"#ffe066","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"gros","id":"local1792081970367"},{"title":"Math","matiere":"","categoryId":"evenement","date":"2026-11-02","start":"17:40","end":"18:40","notes":"","recurrence":"none","color":"#ff00ff","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1793547055424"},{"title":"Anglais","matiere":"","categoryId":"evenement","date":"2026-11-02","start":"18:40","end":"19:40","notes":"","recurrence":"none","color":"#ff00ff","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1793547149750"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-02","start":"11:20","end":"12:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1793547208591"},{"title":"SII","matiere":"","categoryId":"c1790592091030","date":"2026-11-02","start":"12:30","end":"13:15","notes":"","recurrence":"none","color":"#4f7cff","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793547251950"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-02","start":"21:15","end":"22:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793548068528"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-02","start":"20:15","end":"21:15","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1793548093763"},{"title":"Francais","matiere":"","categoryId":"c1790592247083","date":"2026-11-02","start":"22:30","end":"23:00","notes":"","recurrence":"none","color":"#4f7cff","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793548148170"},{"title":"Anglais","matiere":"","categoryId":"c1790591786786","date":"2026-11-02","start":"22:00","end":"22:30","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793548190105"},{"title":"chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-03","start":"13:00","end":"13:40","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793548259144"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-03","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793548432875"},{"title":"math","matiere":"","categoryId":"c1790591402637","date":"2026-11-03","start":"22:00","end":"23:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793548505531"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-04","start":"17:30","end":"18:30","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793548543525"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-04","start":"18:30","end":"19:30","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1793548574181"},{"title":"anglais","matiere":"","categoryId":"c1790591786786","date":"2026-11-04","start":"20:00","end":"20:30","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793548725429"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-04","start":"20:30","end":"21:30","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793548773321"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-04","start":"21:30","end":"22:30","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793548856039"},{"title":"francais","matiere":"","categoryId":"c1790592247083","date":"2026-11-05","start":"13:00","end":"13:50","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793548945123"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-05","start":"16:30","end":"18:30","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793549032273"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-05","start":"15:30","end":"16:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793549070649"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-05","start":"18:30","end":"19:30","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793549166405"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-05","start":"20:30","end":"21:30","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793549283110"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-05","start":"21:30","end":"22:30","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793549300769"},{"title":"Anglais","matiere":"","categoryId":"c1790591786786","date":"2026-11-05","start":"22:30","end":"23:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793549338158"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-06","start":"17:00","end":"19:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793549440338"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-06","start":"20:00","end":"21:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793549480241"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-06","start":"22:00","end":"23:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793549515580"},{"title":"Physiqe","matiere":"","categoryId":"c1790591588220","date":"2026-11-06","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793549551428"},{"title":"Tampons","matiere":"","categoryId":"cours","date":"2026-11-04","start":"22:30","end":"23:15","notes":"","recurrence":"none","color":"#4f7cff","color2":"#9BF6FF","pattern":"rien","degrade":true,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1793549617798"},{"title":"Physique","matiere":"","categoryId":"devoir","date":"2026-11-07","start":"08:00","end":"12:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"tresgros","hatchW":"moyen","id":"local1793549732004"},{"title":"SII","matiere":"","categoryId":"evenement","date":"2026-11-09","start":"17:40","end":"18:40","notes":"","recurrence":"none","color":"#ff00ff","color2":null,"pattern":"hachure1","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1794173273664"},{"title":"Chimie","matiere":"","categoryId":"evenement","date":"2026-11-12","start":"17:00","end":"18:00","notes":"","recurrence":"none","color":"#ff00ff","color2":null,"pattern":"hachure1","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","id":"local1794173397109"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-09","start":"11:20","end":"12:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1794173423130"},{"title":"SII","matiere":"","categoryId":"c1790592091030","date":"2026-11-09","start":"12:40","end":"13:15","notes":"","recurrence":"none","color":"#4f7cff","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1794173459564"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-09","start":"20:00","end":"21:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1794173565345"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-10","start":"13:00","end":"13:50","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1794173617180"},{"title":"physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-10","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1794173724024"},{"title":"math","matiere":"","categoryId":"c1790591402637","date":"2026-11-09","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","id":"local1794173784954"},{"title":"Anglais","matiere":"","categoryId":"c1790591786786","date":"2026-11-09","start":"22:00","end":"22:40","notes":"","recurrence":"none","color":"#ffe066","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1794173843513"},{"title":"math","matiere":"","categoryId":"c1790591402637","date":"2026-11-10","start":"22:00","end":"23:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","id":"local1794174008734"},{"title":"chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-11","start":"09:00","end":"11:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794174238006"},{"title":"math","matiere":"","categoryId":"c1790591402637","date":"2026-11-11","start":"11:00","end":"12:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794174267168"},{"title":"physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-11","start":"13:15","end":"14:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794174357227"},{"title":"math","matiere":"","categoryId":"c1790591402637","date":"2026-11-11","start":"14:00","end":"15:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794174410983"},{"title":"chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-11","start":"15:00","end":"16:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794174439083"},{"title":"Anglais","matiere":"","categoryId":"c1790591786786","date":"2026-11-11","start":"16:30","end":"17:00","notes":"","recurrence":"none","color":"#ffe066","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794174480464"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-11","start":"17:00","end":"18:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794174633248"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-11","start":"20:30","end":"22:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794174700248"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-11","start":"22:00","end":"23:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794174858072"},{"title":"Cléa","matiere":"","categoryId":"perso","date":"2026-11-12","start":"18:00","end":"19:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794174893576"},{"title":"Cadeau","matiere":"","categoryId":"perso","date":"2026-11-11","start":"18:00","end":"18:30","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"rien","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794175024150"},{"title":"Français","matiere":"","categoryId":"c1790592247083","date":"2026-11-12","start":"13:00","end":"14:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794175390638"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-12","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794175814584"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-12","start":"20:00","end":"21:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794175871953"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-12","start":"22:00","end":"23:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794175889059"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-13","start":"17:00","end":"18:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794176014483"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-13","start":"18:00","end":"19:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794176033121"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-11","start":"20:00","end":"20:30","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794176121271"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-13","start":"20:00","end":"21:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794176170371"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-13","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794176215665"},{"title":"Tampons","matiere":"","categoryId":"cours","date":"2026-11-13","start":"22:00","end":"22:30","notes":"","recurrence":"none","color":"#4f7cff","color2":"#9BF6FF","pattern":"rien","degrade":true,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794176277501"},{"title":"Anglais","matiere":"","categoryId":"c1790591786786","date":"2026-11-11","start":"19:00","end":"19:30","notes":"","recurrence":"none","color":null,"color2":"#FDFFB6","pattern":"rien","degrade":true,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794176389975"},{"title":"Anglais","matiere":"","categoryId":"cours","date":"2026-12-03","start":"14:00","end":"15:00","notes":"","recurrence":"none","color":"#4f7cff","color2":"#9BF6FF","pattern":"points","degrade":true,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1794497288586"},{"title":"Physique","matiere":"","categoryId":"evenement","date":"2026-11-26","start":"19:10","end":"20:10","notes":"","recurrence":"none","color":"#ff00ff","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","until":null,"id":"local1795372843569"},{"title":"CHimie","matiere":"","categoryId":"evenement","date":"2026-11-26","start":"13:00","end":"14:00","notes":"","recurrence":"none","color":"#ff00ff","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"gros","until":null,"id":"local1795372910480"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-23","start":"11:20","end":"12:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795372940520"},{"title":"SII","matiere":"","categoryId":"c1790592091030","date":"2026-11-23","start":"13:00","end":"13:30","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795372964789"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-23","start":"17:40","end":"18:40","notes":"","recurrence":"none","color":null,"color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795373005273"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-23","start":"20:00","end":"21:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795373614493"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-23","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795373866172"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-23","start":"22:00","end":"22:30","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795373901744"},{"title":"Anglais","matiere":"","categoryId":"c1790591786786","date":"2026-11-23","start":"22:30","end":"23:00","notes":"","recurrence":"none","color":"#ffe066","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795373931163"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-24","start":"13:00","end":"13:50","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795374020820"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-24","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795374123460"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-24","start":"22:00","end":"23:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795374153188"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-25","start":"17:30","end":"18:30","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795374326483"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-25","start":"19:30","end":"20:30","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795374561603"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-25","start":"20:30","end":"21:30","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795374684507"},{"title":"Anglais","matiere":"","categoryId":"c1790591786786","date":"2026-11-25","start":"21:30","end":"22:00","notes":"","recurrence":"none","color":"#ffe066","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795374714377"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-25","start":"22:00","end":"23:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795374759047"},{"title":"Chimie","matiere":"","categoryId":"c1790592000377","date":"2026-11-26","start":"20:20","end":"21:00","notes":"","recurrence":"none","color":"#8ce99a","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795374925755"},{"title":"Math","matiere":"","categoryId":"c1790591402637","date":"2026-11-26","start":"21:00","end":"22:00","notes":"","recurrence":"none","color":"#ff6b6b","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":true,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795374963080"},{"title":"Physique","matiere":"","categoryId":"c1790591588220","date":"2026-11-26","start":"22:00","end":"23:00","notes":"","recurrence":"none","color":"#b197fc","color2":null,"pattern":"hachure2","degrade":false,"pastelOn":false,"borderW":"moyen","hatchW":"moyen","until":null,"id":"local1795374980383"}]};
+let categories = JSON.parse(localStorage.getItem('edt_categories')||'null') || (SEED_DATA ? SEED_DATA.categories : [
+  {id:'cours',name:'Cours',color:'#4f7cff'},
+  {id:'revision',name:'Révision',color:'#22b573'},
+  {id:'devoir',name:'Devoir',color:'#f5a623'},
+  {id:'perso',name:'Perso',color:'#e0457b'},
+  {id:'evenement',name:'Événement',color:'#8b5cf6'}
+]);
+let events = JSON.parse(localStorage.getItem('edt_events')||'null') || (SEED_DATA ? SEED_DATA.events : []);
+if(SEED_DATA && localStorage.getItem('edt_events')===null){ try{ localStorage.setItem('edt_categories',JSON.stringify(categories)); localStorage.setItem('edt_events',JSON.stringify(events)); }catch(e){} }
+let page='edt', flashId=null, editingId=null;
+let db=null, dbReady=false;
+
+function toISODate(d){ const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; }
+function mondayOf(d){ const x=new Date(d); const day=(x.getDay()+6)%7; x.setDate(x.getDate()-day); x.setHours(0,0,0,0); return x; }
+let weekStart = mondayOf(new Date());
+
+function saveLocal(){ localStorage.setItem('edt_categories',JSON.stringify(categories)); localStorage.setItem('edt_events',JSON.stringify(events)); }
+function catOf(id){ return categories.find(c=>c.id===id); }
+function toMin(t){ const [h,m]=t.split(':').map(Number); return h*60+m; }
+function minutesToTime(m){ const h=Math.floor(m/60), mm=m%60; return String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0'); }
+
+function attemptMove(ev, newDate, newStartMin){
+  const duration=toMin(ev.end)-toMin(ev.start);
+  const newEndMin=newStartMin+duration;
+  if(newStartMin<START_H*60 || newEndMin>24*60){
+    showToast("Impossible : ce créneau dépasserait minuit (00h). Le cours n'a pas été déplacé.");
+    render();
+    return;
+  }
+  const others=events.filter(x=>x.id!==ev.id && x.date===newDate);
+  const shifts={};
+  let blocks=[{start:newStartMin,end:newEndMin}];
+  let changed=true, guard=0;
+  while(changed && guard<50){
+    changed=false; guard++;
+    for(const item of others){
+      const curStart = shifts[item.id]!==undefined?shifts[item.id].start:toMin(item.start);
+      const curEnd = shifts[item.id]!==undefined?shifts[item.id].end:toMin(item.end);
+      for(const b of blocks){
+        if(curStart<b.end && curEnd>b.start && curStart<b.end && !(shifts[item.id] && shifts[item.id].start>=b.end)){
+          const dur=toMin(item.end)-toMin(item.start);
+          const ns=b.end, ne=ns+dur;
+          if(ne>24*60){
+            showToast("Impossible : ce créneau dépasserait minuit (00h). Le cours n'a pas été déplacé.");
+            render();
+            return;
+          }
+          if(!shifts[item.id] || shifts[item.id].start!==ns){ shifts[item.id]={start:ns,end:ne}; changed=true; }
+        }
+      }
+    }
+    blocks=[{start:newStartMin,end:newEndMin}, ...Object.values(shifts)];
+  }
+  ev.date=newDate; ev.start=minutesToTime(newStartMin); ev.end=minutesToTime(newEndMin);
+  if(ev.until && ev.until<newDate) ev.until=defaultUntil(newDate);
+  persistEventUpsert(ev);
+  Object.keys(shifts).forEach(id=>{
+    const item=events.find(x=>x.id===id);
+    if(item){ item.start=minutesToTime(shifts[id].start); item.end=minutesToTime(shifts[id].end); persistEventUpsert(item); }
+  });
+  saveLocal();
+  render();
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.style.opacity='1';
+  clearTimeout(t._timer); t._timer=setTimeout(()=>{ t.style.opacity='0'; },2400);
+}
+function customConfirm(message,onYes){
+  const body=document.getElementById('modalBody');
+  body.innerHTML=`<h2>Confirmation</h2><p style="font-size:14px;margin-bottom:16px;">${message}</p>
+    <div class="modalbtns"><button class="btn secondary" id="cfNo">Annuler</button><button class="btn" id="cfYes" style="background:#e0457b;">Confirmer</button></div>`;
+  document.getElementById('overlay').classList.add('open');
+  document.getElementById('cfNo').onclick=()=>document.getElementById('overlay').classList.remove('open');
+  document.getElementById('cfYes').onclick=()=>{ document.getElementById('overlay').classList.remove('open'); onYes(); };
+}
+
+// ---------- Synchro : Firebase (recommandé) ou dépôt GitHub privé ----------
+const GH_FILE='edt-data.json';
+let ghSha=null;
+let cloudOk=null;   // null = pas encore testé, true = ok, false = échec
+let cloudErr='';
+let pollStarted=false;
+
+function fbCfg(){ try{ return JSON.parse(localStorage.getItem('edt_fb')||'null'); }catch(e){ return null; } }
+function ghCfg(){ try{ return JSON.parse(localStorage.getItem('edt_gh')||'null'); }catch(e){ return null; } }
+function syncProvider(){ return fbCfg() ? 'fb' : (ghCfg() ? 'gh' : null); }
+function hasSync(){ return !!syncProvider(); }
+function clearSync(){ localStorage.removeItem('edt_fb'); localStorage.removeItem('edt_gh'); ghSha=null; cloudOk=null; cloudErr=''; }
+
+function normFbUrl(u){ return (u||'').trim().replace(/\/+$/,''); }
+function isFbUrl(u){ return /^https:\/\/[\w.-]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(normFbUrl(u)); }
+function randomHex(n){ const a=new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a,b=>b.toString(16).padStart(2,'0')).join(''); }
+
+function makeCode(){
+  const f=fbCfg(); if(f) return btoa('fb|'+f.url+'|'+f.secret);
+  const g=ghCfg(); return g ? btoa(g.repo+'|'+g.token) : '';
+}
+function parseCode(code){
+  try{
+    const parts=atob((code||'').trim()).split('|');
+    if(parts[0]==='fb' && isFbUrl(parts[1]) && /^[a-f0-9]{24,}$/.test(parts[2]||'')) return {kind:'fb',cfg:{url:normFbUrl(parts[1]),secret:parts[2]}};
+    if(/^[\w.-]+\/[\w.-]+$/.test(parts[0]||'') && /^[\w-]{20,}$/.test(parts[1]||'')) return {kind:'gh',cfg:{repo:parts[0],token:parts[1]}};
+  }catch(e){}
+  return null;
+}
+function saveCfg(kind,cfg){
+  clearSync();
+  localStorage.setItem(kind==='fb'?'edt_fb':'edt_gh',JSON.stringify(cfg));
+}
+function netErr(e){
+  const m=String(e && e.message || e);
+  if(e instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(m)) return 'impossible de joindre le serveur (adresse incorrecte, réseau ou blocage du navigateur)';
+  return m;
+}
+function localTs(){ return Number(localStorage.getItem('edt_ts')||0); }
+function b64encodeUtf8(str){
+  const bytes=new TextEncoder().encode(str); let bin='';
+  for(let i=0;i<bytes.length;i+=0x8000) bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+  return btoa(bin);
+}
+function b64decodeUtf8(b64){
+  const bin=atob(b64.replace(/\s/g,''));
+  return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));
+}
+function checkData(data){
+  if(!data || typeof data!=='object') throw new Error('données illisibles');
+  if(!Array.isArray(data.events)) data.events=[];
+  if(!Array.isArray(data.categories) || !data.categories.length) throw new Error('données illisibles');
+  return data;
+}
+
+// ----- Firebase Realtime Database (API REST) -----
+function fbUrl(){ const c=fbCfg(); return `${c.url}/edt/${c.secret}.json`; }
+function fbErr(status){
+  if(status===401||status===403) return 'HTTP '+status+' : les règles de la base refusent l\'accès (vérifie l\'onglet "Règles" dans Firebase)';
+  if(status===404) return 'HTTP 404 : adresse de la base introuvable';
+  return 'HTTP '+status;
+}
+async function fbFetchState(){
+  const r=await fetch(fbUrl(),{cache:'no-store'});
+  if(!r.ok) throw new Error(fbErr(r.status));
+  const j=await r.json();
+  if(j===null) return {empty:true};
+  if(typeof j.data!=='string') throw new Error('données illisibles');
+  const data=checkData(JSON.parse(j.data)); data.ts=j.ts||0;
+  return {data};
+}
+async function fbWrite(payload){
+  const body=JSON.stringify({ts:payload.ts,data:JSON.stringify({categories:payload.categories,events:payload.events})});
+  const r=await fetch(fbUrl(),{method:'PUT',body});
+  if(!r.ok) throw new Error(fbErr(r.status));
+}
+
+// ----- Dépôt GitHub privé (API GitHub) -----
+function ghHeaders(extra){
+  return Object.assign({'Authorization':'Bearer '+ghCfg().token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},extra||{});
+}
+function ghUrl(){ return `https://api.github.com/repos/${ghCfg().repo}/contents/${GH_FILE}`; }
+function ghErr(status){
+  if(status===401) return 'HTTP 401 : jeton invalide ou expiré';
+  if(status===403) return 'HTTP 403 : le jeton n\'a pas le droit "Contents : Read and write" sur ce dépôt';
+  if(status===404) return 'HTTP 404 : dépôt introuvable ou jeton sans accès à ce dépôt';
+  return 'HTTP '+status;
+}
+async function ghFetchState(){
+  const r=await fetch(ghUrl(),{headers:ghHeaders(),cache:'no-store'});
+  if(r.status===404){
+    const rr=await fetch(`https://api.github.com/repos/${ghCfg().repo}`,{headers:ghHeaders(),cache:'no-store'});
+    if(!rr.ok) throw new Error(ghErr(rr.status===403?403:404));
+    ghSha=null; return {empty:true};
+  }
+  if(!r.ok) throw new Error(ghErr(r.status));
+  const j=await r.json(); ghSha=j.sha;
+  const data=checkData(JSON.parse(b64decodeUtf8(j.content)));
+  return {data};
+}
+async function ghWrite(payload,retry=true){
+  if(ghSha===null) await ghFetchState();
+  const body={message:'sync '+new Date().toISOString(),content:b64encodeUtf8(JSON.stringify(payload))};
+  if(ghSha) body.sha=ghSha;
+  const r=await fetch(ghUrl(),{method:'PUT',headers:ghHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body)});
+  if((r.status===409||r.status===422) && retry){ ghSha=null; return ghWrite(payload,false); }
+  if(!r.ok) throw new Error(ghErr(r.status));
+  const j=await r.json(); ghSha=j.content.sha;
+}
+
+// ----- Logique commune -----
+function remoteRead(){ return syncProvider()==='fb' ? fbFetchState() : ghFetchState(); }
+function remoteWrite(payload){ return syncProvider()==='fb' ? fbWrite(payload) : ghWrite(payload); }
+
+async function cloudPush(){
+  if(!hasSync()) return false;
+  try{
+    const ts=localTs()||Date.now();
+    await remoteWrite({ts,categories,events});
+    if(!localTs()) localStorage.setItem('edt_ts',String(ts));
+    cloudOk=true; cloudErr=''; updateSyncIndicator();
+    return true;
+  }catch(e){
+    cloudOk=false; cloudErr=netErr(e); updateSyncIndicator();
+    return false;
+  }
+}
+let pushTimer=null;
+function scheduleCloudPush(){
+  if(!hasSync()) return;
+  localStorage.setItem('edt_ts',String(Date.now()));
+  clearTimeout(pushTimer);
+  pushTimer=setTimeout(()=>cloudPush(),1500);
+}
+
+// force=true : on prend ce qu'il y a dans le cloud quoi qu'il arrive (bouton "Récupérer")
+async function cloudSync(force){
+  if(!hasSync()) return 'nocode';
+  try{
+    const res=await remoteRead();
+    cloudOk=true; cloudErr=''; updateSyncIndicator();
+    const lt=localTs();
+    if(res.data && (force || res.data.ts>lt)){
+      categories=res.data.categories; events=res.data.events;
+      saveLocal(); localStorage.setItem('edt_ts',String(res.data.ts||0));
+      render();
+      return 'pulled';
+    }
+    if(res.empty){
+      if(events.length>0) return (await cloudPush()) ? 'pushed' : 'error';
+      return 'empty';
+    }
+    if(lt>res.data.ts) return (await cloudPush()) ? 'pushed' : 'error';
+    return 'ok';
+  }catch(e){
+    cloudOk=false; cloudErr=netErr(e); updateSyncIndicator();
+    return 'error';
+  }
+}
+function startPolling(){
+  if(pollStarted) return; pollStarted=true;
+  setInterval(()=>cloudSync(false),30000);
+}
+
+function updateSyncIndicator(){
+  const el=document.getElementById('syncdot');
+  if(!el) return;
+  el.textContent = dbReady ? '☁️ Claude' : (!hasSync() ? '💾 Local (synchro ?)' : (cloudOk===false ? '⚠️ Synchro en échec' : '🔗 Synchro active'));
+}
+
+async function initSync(){
+  try{ db = window.claude?.use ? await window.claude.use('db') : null; }catch(e){ db=null; }
+  if(db){
+    dbReady=true;
+    db.doc('meta/categories').onSnapshot(snap=>{
+      if(dbWriteFailed){ return; }
+      if(snap.exists && snap.data().list){ categories=snap.data().list; }
+      else { db.doc('meta/categories').set({list:categories}).catch(dbFail); }
+      render();
+    }, ()=>{});
+    db.collection('events').onSnapshot(qs=>{
+      if(dbWriteFailed) return;
+      events = qs.docs.map(d=>({id:d.id, ...d.data()}));
+      render();
+    }, ()=>{});
+    updateSyncIndicator();
+  } else {
+    if(hasSync()){ await cloudSync(false); startPolling(); }
+    updateSyncIndicator();
+  }
+  render();
+}
+
+function syncMessage(r){
+  if(r==='pulled') return 'Données récupérées depuis le cloud.';
+  if(r==='pushed') return 'Données envoyées au cloud.';
+  if(r==='ok') return 'Déjà à jour.';
+  if(r==='empty') return 'Rien dans le cloud, et rien à envoyer depuis cet appareil.';
+  if(r==='nocode') return 'La synchro n\'est pas activée.';
+  return 'Échec de la synchro ('+(cloudErr||'erreur inconnue')+').';
+}
+
+const FB_RULES='{\n  "rules": {\n    "edt": {\n      "$secret": { ".read": true, ".write": true }\n    }\n  }\n}';
+
+function openSyncModal(){
+  const body=document.getElementById('modalBody');
+  const prov=syncProvider();
+  const statusLine = cloudOk===false ? ('⚠️ Dernier essai en échec : '+cloudErr) : (cloudOk===true ? '✅ Dernière synchro réussie.' : 'Pas encore de synchro sur cet appareil.');
+  const activeBlock = prov ? `
+    <div class="field"><label>Mon code (à coller sur tes autres appareils)</label>
+      <div style="display:flex;gap:8px;">
+        <input id="sync_code_display" value="${makeCode()}" readonly style="flex:1;">
+        <button type="button" class="btn secondary" id="copyCodeBtn">Copier</button>
+      </div>
+      <p class="hint">Service : <b>${prov==='fb'?'Firebase':'GitHub'}</b>. Ne partage ce code avec personne.</p>
+    </div>
+    <div class="field">
+      <p class="hint" id="sync_status">${statusLine}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn secondary" id="pushNowBtn">⬆️ Envoyer mes données</button>
+        <button type="button" class="btn secondary" id="pullNowBtn">⬇️ Récupérer depuis le cloud</button>
+      </div>
+    </div>
+    <div class="field"><button type="button" class="iconbtn" id="disableSyncBtn">Désactiver la synchro sur cet appareil</button></div>` : `
+    <details open class="field" style="border:1px solid var(--border);border-radius:8px;padding:10px;">
+      <summary style="cursor:pointer;font-weight:600;">Option 1 : Firebase (compte Google)</summary>
+      <p class="hint" style="margin-top:8px;">1. Sur console.firebase.google.com, crée un projet (désactive Google Analytics).<br>
+      2. Menu « Build » → <b>Realtime Database</b> → Créer une base (mode verrouillé).<br>
+      3. Onglet <b>Règles</b> : colle les règles ci-dessous, puis <b>Publier</b>.<br>
+      4. Copie l'adresse de la base (en haut de l'onglet Données, qui finit par firebasedatabase.app ou firebaseio.com).</p>
+      <textarea id="fb_rules" readonly rows="7" style="font-family:monospace;font-size:12px;">${FB_RULES}</textarea>
+      <button type="button" class="iconbtn" id="copyRulesBtn" style="margin:6px 0 10px;">Copier les règles</button>
+      <input id="fb_url" placeholder="https://ton-projet-default-rtdb....firebasedatabase.app" style="margin-bottom:8px;">
+      <button type="button" class="btn" id="enableFbBtn">Activer</button>
+    </details>
+    <details class="field" style="border:1px solid var(--border);border-radius:8px;padding:10px;">
+      <summary style="cursor:pointer;font-weight:600;">Option 2 : dépôt GitHub privé</summary>
+      <p class="hint" style="margin-top:8px;">Crée un dépôt privé et un jeton « Fine-grained » avec la permission <b>Contents : Read and write</b> sur ce dépôt.</p>
+      <input id="gh_repo" placeholder="ton-pseudo/edt-donnees" style="margin-bottom:8px;">
+      <input id="gh_token" type="password" placeholder="jeton (github_pat_...)" style="margin-bottom:8px;">
+      <button type="button" class="btn" id="enableSyncBtn">Activer</button>
+    </details>
+    <div class="field"><label>J'ai déjà un code (venant d'un autre appareil)</label>
+      <div style="display:flex;gap:8px;">
+        <input id="sync_code_input" placeholder="colle le code ici">
+        <button type="button" class="btn secondary" id="useCodeBtn">Utiliser</button>
+      </div>
+    </div>`;
+  body.innerHTML=`
+    <h2>🔗 Synchroniser mes appareils</h2>
+    <p class="hint">Sans synchro, tes données restent uniquement sur cet appareil. Avec la synchro, elles sont enregistrées dans ton espace en ligne et partagées entre tes appareils.</p>
+    ${activeBlock}
+    <p class="hint" style="text-align:right;margin-top:10px;">Version : synchro Firebase + GitHub</p>
+    <div class="modalbtns"><button type="button" class="btn secondary" onclick="closeModal()">Fermer</button></div>`;
+  const $=id=>document.getElementById(id);
+  const copyText=(el,msg)=>{ el.select(); try{ document.execCommand('copy'); showToast(msg); }catch(e){ showToast('Sélectionne le texte pour le copier.'); } };
+  if($('copyCodeBtn')) $('copyCodeBtn').onclick=()=>copyText($('sync_code_display'),'Code copié !');
+  if($('copyRulesBtn')) $('copyRulesBtn').onclick=()=>copyText($('fb_rules'),'Règles copiées !');
+  if($('pushNowBtn')) $('pushNowBtn').onclick=async()=>{
+    $('pushNowBtn').disabled=true;
+    const ok=await cloudPush();
+    showToast(ok?'Données envoyées au cloud.':'Échec de l\'envoi ('+cloudErr+').');
+    openSyncModal();
+  };
+  if($('pullNowBtn')) $('pullNowBtn').onclick=async()=>{
+    $('pullNowBtn').disabled=true;
+    const r=await cloudSync(true);
+    showToast(syncMessage(r));
+    openSyncModal();
+  };
+  if($('disableSyncBtn')) $('disableSyncBtn').onclick=()=>{
+    clearSync(); updateSyncIndicator(); openSyncModal(); showToast('Synchro désactivée sur cet appareil.');
+  };
+  const activate=async(btn,kind,cfg)=>{
+    btn.disabled=true; btn.textContent='...';
+    saveCfg(kind,cfg);
+    let r=await cloudSync(false);
+    if(r==='error'){ const msg=cloudErr; clearSync(); updateSyncIndicator(); showToast('Impossible d\'activer ('+msg+').'); openSyncModal(); return; }
+    startPolling(); updateSyncIndicator();
+    showToast(r==='pushed' ? 'Synchro activée : données envoyées !' : (r==='pulled' ? 'Synchro activée : données récupérées.' : 'Synchro activée.'));
+    openSyncModal();
+  };
+  if($('enableFbBtn')) $('enableFbBtn').onclick=()=>{
+    const url=normFbUrl($('fb_url').value);
+    if(!isFbUrl(url)){ showToast('Adresse invalide : elle doit finir par firebasedatabase.app ou firebaseio.com.'); return; }
+    activate($('enableFbBtn'),'fb',{url,secret:randomHex(16)});
+  };
+  if($('enableSyncBtn')) $('enableSyncBtn').onclick=()=>{
+    const repo=$('gh_repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');
+    const token=$('gh_token').value.trim();
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){ showToast('Dépôt invalide : écris pseudo/nom-du-depot.'); return; }
+    if(!/^[\w-]{20,}$/.test(token)){ showToast('Jeton invalide.'); return; }
+    activate($('enableSyncBtn'),'gh',{repo,token});
+  };
+  if($('useCodeBtn')) $('useCodeBtn').onclick=async()=>{
+    const parsed=parseCode($('sync_code_input').value);
+    if(!parsed){ showToast('Ce code n\'est pas valide.'); return; }
+    saveCfg(parsed.kind,parsed.cfg);
+    const r=await cloudSync(true);
+    if(r==='error'){ const msg=cloudErr; clearSync(); updateSyncIndicator(); showToast('Code refusé ('+msg+').'); return; }
+    startPolling(); updateSyncIndicator(); closeModal(); render();
+    showToast(r==='pulled' ? 'Connecté ! Données récupérées.' : 'Connecté, mais aucune donnée dans le cloud pour l\'instant.');
+  };
+  document.getElementById('overlay').classList.add('open');
+}
+
+function persistCategories(){
+  saveLocal();
+  if(dbReady && !dbWriteFailed){ try{ db.doc('meta/categories').set({list:categories}).catch(dbFail); }catch(e){ dbFail(); } }
+  if(!dbReady) scheduleCloudPush();
+}
+function persistEventUpsert(ev){
+  saveLocal();
+  if(dbReady){
+    const ref = ev.id.startsWith('local') ? db.collection('events').doc() : db.collection('events').doc(ev.id);
+    ref.set({title:ev.title,categoryId:ev.categoryId,date:ev.date,start:ev.start,end:ev.end,notes:ev.notes,matiere:ev.matiere,recurrence:ev.recurrence||'none',color:ev.color||null,color2:ev.color2||null,pattern:ev.pattern||'rien',degrade:!!ev.degrade,borderW:ev.borderW||'moyen',hatchW:ev.hatchW||'moyen',until:ev.until||null,exceptions:ev.exceptions||[]}).catch(dbFail);
+  }
+  if(!dbReady) scheduleCloudPush();
+}
+function persistEventDelete(id){
+  saveLocal();
+  if(dbReady){ db.collection('events').doc(id).delete().catch(dbFail); }
+  if(!dbReady) scheduleCloudPush();
+}
+
+function exportData(){
+  const backup={categories,events,exportedAt:new Date().toISOString()};
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='mon-edt-sauvegarde.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+function importData(evt){
+  const file=evt.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      if(!data.categories || !data.events) throw new Error('format');
+      customConfirm('Importer ces données va remplacer ton emploi du temps actuel sur cet appareil. Continuer ?',()=>{
+        categories=data.categories; events=data.events;
+        persistCategories();
+        events.forEach(e=>persistEventUpsert(e));
+        render();
+        showToast('Import réussi !');
+      });
+    }catch(e){ showToast("Fichier invalide, impossible d'importer."); }
+  };
+  reader.readAsText(file);
+  evt.target.value='';
+}
+
+function renderNav(){
+  const nav=document.getElementById('nav'); nav.innerHTML='';
+  const edtBtn=document.createElement('button');
+  edtBtn.className='navbtn'+(page==='edt'?' active':'');
+  edtBtn.textContent='🗓 EDT';
+  edtBtn.onclick=()=>{page='edt';render();};
+  nav.appendChild(edtBtn);
+  categories.forEach(c=>{
+    const b=document.createElement('button');
+    b.className='navbtn'+(page===c.id?' active':'');
+    b.textContent=c.name; b.style.borderColor=c.color;
+    if(page===c.id) b.style.background=c.color;
+    b.onclick=()=>{page=c.id;flashId=null;render();};
+    nav.appendChild(b);
+  });
+  const add=document.createElement('button');
+  add.className='navbtn addbtn'; add.textContent='+ Page';
+  add.onclick=openAddCategory;
+  nav.appendChild(add);
+}
+
+function render(){
+  renderNav();
+  const main=document.getElementById('main'); main.innerHTML='';
+  main.style.maxWidth = page==='edt' ? 'none' : '1000px';
+  if(page==='edt') renderEdt(main); else renderList(main,page);
+}
+
+function weekLabel(){
+  const end=new Date(weekStart); end.setDate(end.getDate()+6);
+  return `${weekStart.getDate()} ${MONTHS[weekStart.getMonth()]} — ${end.getDate()} ${MONTHS[end.getMonth()]} ${end.getFullYear()}`;
+}
+// Par défaut, une récurrence s'arrête à la fin de l'année scolaire : le 31 août suivant.
+function defaultUntil(iso){
+  const d=new Date(iso+'T00:00:00');
+  const y=d.getMonth()>=8 ? d.getFullYear()+1 : d.getFullYear();
+  return y+'-08-31';
+}
+function occursOn(e,iso,dow){
+  if(e.exceptions && e.exceptions.includes(iso)) return false;
+  if(e.date===iso) return true;
+  if(!e.recurrence || e.recurrence==='none') return false;
+  if(iso<e.date) return false;
+  if(iso>(e.until||defaultUntil(e.date))) return false;
+  if(e.recurrence==='daily') return true;
+  if(e.recurrence==='weekly'){
+    const ed=new Date(e.date+'T00:00:00');
+    return ((ed.getDay()+6)%7)===dow;
+  }
+  if(e.recurrence==='monthly'){
+    const ed=new Date(e.date+'T00:00:00'); const d=new Date(iso+'T00:00:00');
+    return ed.getDate()===d.getDate();
+  }
+  return false;
+}
+
+const BORDER_W={tresfin:'0.5px',fin:'1px',moyen:'2px',gros:'3.5px',tresgros:'6px'};
+const HATCH_PERIOD={tresfin:6,fin:9,moyen:13,gros:20,tresgros:32};
+function textColorFor(hex){
+  const c=(hex||'#4f7cff').replace('#','');
+  const r=parseInt(c.substr(0,2),16), g=parseInt(c.substr(2,2),16), b=parseInt(c.substr(4,2),16);
+  const lum=(0.299*r+0.587*g+0.114*b)/255;
+  return lum>0.62 ? '#1c1e21' : '#ffffff';
+}
+function patternBg(base,base2,pattern,hatchW,degrade){
+  if(degrade) return `linear-gradient(135deg, ${base}, ${base2||base})`;
+  const period=HATCH_PERIOD[hatchW]||HATCH_PERIOD.moyen;
+  const half=period/2;
+  if(pattern==='hachure1') return `repeating-linear-gradient(45deg, ${base}, ${base} ${half}px, rgba(255,255,255,.4) ${half}px, rgba(255,255,255,.4) ${period}px)`;
+  if(pattern==='hachure2') return `repeating-linear-gradient(-45deg, ${base}, ${base} ${half}px, rgba(255,255,255,.4) ${half}px, rgba(255,255,255,.4) ${period}px)`;
+  if(pattern==='points') return `radial-gradient(rgba(255,255,255,.55) ${period*0.18}px, transparent ${period*0.19}px) 0 0/${period}px ${period}px, ${base}`;
+  return base;
+}
+function eventStyle(e,cat){
+  const base=e.color||cat.color;
+  const pattern=e.pattern || (e.fillType==='hachure'?'hachure1':(e.hatched?'hachure1':'rien'));
+  const bg=patternBg(base,e.color2,pattern,e.hatchW,e.degrade);
+  const border = (BORDER_W[e.borderW]||BORDER_W.moyen)+' solid rgba(0,0,0,.35)';
+  const textColor=textColorFor(base);
+  return `background:${bg};border:${border};color:${textColor};`;
+}
+
+// ---------- Vacances : supprimer tout ce qui est prévu sur une période ----------
+function eachDay(fromISO,toISO,cb){
+  const d=new Date(fromISO+'T00:00:00'), end=new Date(toISO+'T00:00:00'); let n=0;
+  while(d<=end && n<800){ cb(toISODate(d),(d.getDay()+6)%7); d.setDate(d.getDate()+1); n++; }
+}
+function vacationPlan(sd,st,ed,et){
+  const ps=new Date(sd+'T'+st).getTime(), pe=new Date(ed+'T'+et).getTime();
+  if(!sd||!st||!ed||!et||isNaN(ps)||isNaN(pe)) return {error:'Remplis les dates et les heures.'};
+  if(pe<=ps) return {error:'La fin doit être après le début.'};
+  const del=[], exc=[]; let nOcc=0;
+  events.forEach(e=>{
+    const hits=[];
+    eachDay(sd,ed,(iso,dow)=>{
+      if(!occursOn(e,iso,dow)) return;
+      const s=new Date(iso+'T'+e.start).getTime(), f=new Date(iso+'T'+e.end).getTime();
+      if(s<pe && f>ps) hits.push(iso);
+    });
+    if(!hits.length) return;
+    if(e.recurrence && e.recurrence!=='none'){ exc.push({ev:e,dates:hits}); nOcc+=hits.length; }
+    else del.push(e);
+  });
+  return {del,exc,nOcc};
+}
+function applyVacation(plan){
+  plan.del.forEach(e=>{ events=events.filter(x=>x.id!==e.id); persistEventDelete(e.id); });
+  plan.exc.forEach(({ev,dates})=>{ ev.exceptions=Array.from(new Set([...(ev.exceptions||[]),...dates])); persistEventUpsert(ev); });
+  saveLocal(); render();
+}
+function openVacationModal(){
+  const body=document.getElementById('modalBody');
+  const endD=new Date(weekStart); endD.setDate(endD.getDate()+6);
+  body.innerHTML=`
+    <h2>🏖 Vacances</h2>
+    <p class="hint">Supprime tout ce qui est prévu sur la période choisie. Pour un cours qui se répète, seules les séances de cette période sont retirées : le reste de la série est conservé.</p>
+    <div class="row2">
+      <div class="field"><label>Début : date</label><input type="date" id="v_sd" value="${toISODate(weekStart)}"></div>
+      <div class="field"><label>heure</label><input type="time" id="v_st" value="00:00"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Fin : date</label><input type="date" id="v_ed" value="${toISODate(endD)}"></div>
+      <div class="field"><label>heure</label><input type="time" id="v_et" value="23:59"></div>
+    </div>
+    <p class="hint" id="v_preview"></p>
+    <div class="modalbtns">
+      <button type="button" class="btn secondary" onclick="closeModal()">Annuler</button>
+      <button type="button" class="btn" id="v_go" style="background:#e0457b;">Supprimer sur cette période</button>
+    </div>`;
+  const $=id=>document.getElementById(id);
+  const current=()=>vacationPlan($('v_sd').value,$('v_st').value,$('v_ed').value,$('v_et').value);
+  const refresh=()=>{
+    const pl=current();
+    $('v_preview').textContent = pl.error ? ('⚠️ '+pl.error) : (pl.del.length+' créneau(x) unique(s) supprimé(s), '+pl.nOcc+' séance(s) de cours récurrents retirée(s).');
+  };
+  ['v_sd','v_st','v_ed','v_et'].forEach(id=>{ $(id).oninput=refresh; $(id).onchange=refresh; });
+  refresh();
+  $('v_go').onclick=()=>{
+    const pl=current();
+    if(pl.error){ showToast(pl.error); return; }
+    if(!pl.del.length && !pl.nOcc){ showToast('Rien à supprimer sur cette période.'); return; }
+    customConfirm('Supprimer '+pl.del.length+' créneau(x) unique(s) et '+pl.nOcc+' séance(s) de cours récurrents sur cette période ? Cette action est définitive.',()=>{
+      applyVacation(pl);
+      showToast('Période vidée.');
+    });
+  };
+  document.getElementById('overlay').classList.add('open');
+}
+
+function renderEdt(main){
+  const toolbar=document.createElement('div'); toolbar.className='toolbar';
+  const wn=document.createElement('div'); wn.className='weeknav';
+  wn.innerHTML=`<button id="prevW">←</button><span class="weeklabel">${weekLabel()}</span><button id="nextW">→</button><button id="todayW" class="iconbtn">Aujourd'hui</button>`;
+  toolbar.appendChild(wn);
+  const rightBtns=document.createElement('div'); rightBtns.style.cssText='display:flex;gap:8px;flex-wrap:wrap;';
+  const vbtn=document.createElement('button'); vbtn.className='btn secondary'; vbtn.textContent='🏖 Vacances'; vbtn.onclick=openVacationModal;
+  const btn=document.createElement('button'); btn.className='btn'; btn.textContent='+ Ajouter un créneau';
+  btn.onclick=()=>openEventModal();
+  rightBtns.appendChild(vbtn); rightBtns.appendChild(btn);
+  toolbar.appendChild(rightBtns);
+  main.appendChild(toolbar);
+
+  function maxColW(){ return Math.max(60, Math.floor((window.innerWidth - 44 - 48)/7)); }
+  function maxHourPx(){
+    const headerH = document.querySelector('header').offsetHeight;
+    const toolbarH = toolbar.offsetHeight;
+    const avail = window.innerHeight - headerH - toolbarH - 60;
+    return Math.max(24, Math.floor(avail/HOURS));
+  }
+  gridSize.colW=Math.min(gridSize.colW, maxColW());
+  gridSize.hourPx=Math.min(gridSize.hourPx, maxHourPx());
+
+  const totalH=HOURS*gridSize.hourPx;
+  const outer=document.createElement('div'); outer.className='gridouter';
+  const wrap=document.createElement('div'); wrap.className='gridwrap';
+  const grid=document.createElement('div'); grid.className='grid';
+  grid.style.gridTemplateColumns=`44px repeat(7, ${gridSize.colW}px)`;
+  grid.appendChild(Object.assign(document.createElement('div'),{className:'corner'}));
+  const todayISO=toISODate(new Date());
+  const weekDates=[];
+  for(let i=0;i<7;i++){ const d=new Date(weekStart); d.setDate(d.getDate()+i); weekDates.push(d);
+    const iso=toISODate(d);
+    const h=document.createElement('div'); h.className='dayhead'+(iso===todayISO?' today':'');
+    h.innerHTML=`${DAYS_SHORT[i]}<small>${d.getDate()} ${MONTHS[d.getMonth()]}</small>`;
+    grid.appendChild(h);
+  }
+  const gutter=document.createElement('div'); gutter.className='gutter'; gutter.style.height=totalH+'px';
+  for(let h=START_H;h<=END_H;h++){ const s=document.createElement('span'); s.style.top=((h-START_H)*gridSize.hourPx)+'px'; s.textContent=(h%24)+'h'; gutter.appendChild(s); }
+  grid.appendChild(gutter);
+
+  weekDates.forEach((d,dow)=>{
+    const iso=toISODate(d);
+    const col=document.createElement('div'); col.className='daycol';
+    col.style.height=totalH+'px';
+    col.style.backgroundImage=`repeating-linear-gradient(to bottom,transparent,transparent ${gridSize.hourPx-1}px,var(--border) ${gridSize.hourPx}px)`;
+    events.filter(e=>occursOn(e,iso,dow)).forEach(e=>{
+      const cat=catOf(e.categoryId)||{color:'#999'};
+      const top=(toMin(e.start)-START_H*60)/60*gridSize.hourPx;
+      const h=Math.max((toMin(e.end)-toMin(e.start))/60*gridSize.hourPx,18);
+      const ev=document.createElement('div');
+      ev.className='ev'; ev.style.top=top+'px'; ev.style.height=h+'px';
+      ev.style.cssText+=eventStyle(e,cat);
+      ev.innerHTML=`<b>${escapeHtml(e.title)}</b>${e.start}-${e.end}<span class="ev-resize"></span>`;
+      wireEventDrag(ev,e,grid);
+      col.appendChild(ev);
+    });
+    grid.appendChild(col);
+  });
+  wrap.appendChild(grid);
+
+  function wireEventDrag(evEl,e,gridEl){
+    evEl.addEventListener('mousedown',(down)=>{
+      down.stopPropagation();
+      if(down.target.classList.contains('ev-resize')){
+        const startY=down.clientY; const startH=evEl.offsetHeight;
+        function onRMove(m){ evEl.style.height=Math.max(18,startH+(m.clientY-startY))+'px'; }
+        function onRUp(m){
+          document.removeEventListener('mousemove',onRMove);
+          document.removeEventListener('mouseup',onRUp);
+          const deltaMin=Math.round(((m.clientY-startY)/gridSize.hourPx*60)/15)*15;
+          const startMin=toMin(e.start);
+          let newEndMin=toMin(e.end)+deltaMin;
+          newEndMin=Math.max(startMin+15,Math.min(newEndMin,24*60));
+          const dayList=events.filter(x=>x.id!==e.id && x.date===e.date);
+          dayList.forEach(x=>{ const xs=toMin(x.start); if(xs>startMin && xs<newEndMin) newEndMin=xs; });
+          e.end=minutesToTime(newEndMin);
+          persistEventUpsert(e); saveLocal(); render();
+        }
+        document.addEventListener('mousemove',onRMove);
+        document.addEventListener('mouseup',onRUp);
+        return;
+      }
+      const startX=down.clientX, startY=down.clientY;
+      let moved=false;
+      function onMove(m){
+        const dx=m.clientX-startX, dy=m.clientY-startY;
+        if(!moved && Math.hypot(dx,dy)>6){ moved=true; evEl.style.opacity='0.55'; evEl.style.zIndex='50'; evEl.style.pointerEvents='none'; }
+        if(moved) evEl.style.transform=`translate(${dx}px,${dy}px)`;
+      }
+      function onUp(m){
+        document.removeEventListener('mousemove',onMove);
+        document.removeEventListener('mouseup',onUp);
+        evEl.style.transform=''; evEl.style.opacity=''; evEl.style.zIndex=''; evEl.style.pointerEvents='';
+        if(!moved){ page=e.categoryId; flashId=e.id; render(); return; }
+        const dayCols=gridEl.querySelectorAll('.daycol');
+        let targetIdx=0, best=Infinity;
+        dayCols.forEach((c,i)=>{ const r=c.getBoundingClientRect(); const mid=r.left+r.width/2; const d=Math.abs(m.clientX-mid); if(d<best){best=d;targetIdx=i;} });
+        const colRect=dayCols[targetIdx].getBoundingClientRect();
+        const relY=m.clientY-colRect.top;
+        let startMin=START_H*60+Math.round((relY/gridSize.hourPx*60)/15)*15;
+        startMin=Math.max(START_H*60,startMin);
+        const targetIso=toISODate(weekDates[targetIdx]);
+        attemptMove(e,targetIso,startMin);
+      }
+      document.addEventListener('mousemove',onMove);
+      document.addEventListener('mouseup',onUp);
+    });
+  }
+
+  const rR=document.createElement('div'); rR.className='resize-r'; rR.title='Agrandir en largeur';
+  const rL=document.createElement('div'); rL.className='resize-l'; rL.title='Agrandir en largeur';
+  const rB=document.createElement('div'); rB.className='resize-b'; rB.title='Agrandir en hauteur';
+  const rT=document.createElement('div'); rT.className='resize-t'; rT.title='Agrandir en hauteur';
+  const rC=document.createElement('div'); rC.className='resize-c'; rC.title='Agrandir largeur + hauteur';
+  outer.appendChild(wrap); outer.appendChild(rR); outer.appendChild(rL); outer.appendChild(rB); outer.appendChild(rT); outer.appendChild(rC);
+  main.appendChild(outer);
+
+  function startDrag(mode){
+    return function(e){
+      e.preventDefault();
+      const startX=e.clientX, startY=e.clientY;
+      const startColW=gridSize.colW, startHourPx=gridSize.hourPx;
+      const affectsW = mode==='r'||mode==='l'||mode==='c';
+      const affectsH = mode==='b'||mode==='t'||mode==='c';
+      const wSign = mode==='l' ? -1 : 1;
+      const hSign = mode==='t' ? -1 : 1;
+      function onMove(ev){
+        if(affectsW){ gridSize.colW=Math.max(60,Math.min(maxColW(),startColW+wSign*(ev.clientX-startX)/7)); }
+        if(affectsH){ gridSize.hourPx=Math.max(24,Math.min(maxHourPx(),startHourPx+hSign*(ev.clientY-startY)/HOURS)); }
+        requestAnimationFrame(render);
+      }
+      function onUp(){
+        document.removeEventListener('mousemove',onMove);
+        document.removeEventListener('mouseup',onUp);
+        localStorage.setItem('edt_gridsize',JSON.stringify(gridSize));
+      }
+      document.addEventListener('mousemove',onMove);
+      document.addEventListener('mouseup',onUp);
+    };
+  }
+  rR.addEventListener('mousedown',startDrag('r'));
+  rL.addEventListener('mousedown',startDrag('l'));
+  rB.addEventListener('mousedown',startDrag('b'));
+  rT.addEventListener('mousedown',startDrag('t'));
+  rC.addEventListener('mousedown',startDrag('c'));
+
+  document.getElementById('prevW').onclick=()=>{weekStart.setDate(weekStart.getDate()-7); render();};
+  document.getElementById('nextW').onclick=()=>{weekStart.setDate(weekStart.getDate()+7); render();};
+  document.getElementById('todayW').onclick=()=>{weekStart=mondayOf(new Date()); render();};
+}
+
+function fmtDate(iso){ const d=new Date(iso+'T00:00:00'); return `${DAYS_SHORT[(d.getDay()+6)%7]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; }
+
+function renderList(main,catId){
+  const cat=catOf(catId);
+  const toolbar=document.createElement('div'); toolbar.className='toolbar';
+  toolbar.innerHTML=`<div style="font-size:13px;color:var(--muted)">Page : <b style="color:var(--text)">${cat.name}</b></div>`;
+  const right=document.createElement('div'); right.style.display='flex'; right.style.gap='6px';
+  const delCat=document.createElement('button'); delCat.className='iconbtn'; delCat.textContent='🗑️ Supprimer la page';
+  delCat.onclick=()=>{
+    customConfirm(`Supprimer la page "${cat.name}" et tous ses créneaux (${events.filter(e=>e.categoryId===catId).length}) ?`,()=>{
+      events.filter(e=>e.categoryId===catId).forEach(e=>persistEventDelete(e.id));
+      events=events.filter(e=>e.categoryId!==catId);
+      categories=categories.filter(c=>c.id!==catId);
+      persistCategories(); saveLocal();
+      page='edt'; render();
+    });
+  };
+  const editCat=document.createElement('button'); editCat.className='iconbtn'; editCat.textContent='✏️ Modifier la page';
+  editCat.onclick=()=>openCategoryModal(cat);
+  const btn=document.createElement('button'); btn.className='btn'; btn.textContent='+ Ajouter ici'; btn.style.background=cat.color;
+  btn.onclick=()=>openEventModal(null,catId);
+  right.appendChild(editCat); right.appendChild(delCat); right.appendChild(btn);
+  toolbar.appendChild(right);
+  main.appendChild(toolbar);
+
+  const list=document.createElement('div'); list.className='list';
+  let items=events.filter(e=>e.categoryId===catId);
+  const isDevoir = catId==='devoir' || cat.name.toLowerCase().includes('devoir');
+
+  if(items.length===0){ list.innerHTML='<div class="empty">Aucun élément pour l\'instant.</div>'; main.appendChild(list); return; }
+
+  if(isDevoir){
+    const groups={};
+    items.forEach(e=>{ const m=(e.matiere&&e.matiere.trim())||'Sans matière'; (groups[m]=groups[m]||[]).push(e); });
+    Object.keys(groups).sort((a,b)=>a.localeCompare(b)).forEach(m=>{
+      const gt=document.createElement('div'); gt.className='grouptitle'; gt.textContent=m;
+      list.appendChild(gt);
+      const cards=document.createElement('div'); cards.className='cards';
+      groups[m].sort((a,b)=> (a.date+a.start).localeCompare(b.date+b.start)).forEach(e=>cards.appendChild(makeCard(e,catId)));
+      list.appendChild(cards);
+    });
+  } else {
+    const cards=document.createElement('div'); cards.className='cards';
+    items.sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)).forEach(e=>cards.appendChild(makeCard(e,catId)));
+    list.appendChild(cards);
+  }
+  main.appendChild(list);
+  if(flashId){ setTimeout(()=>{const el=list.querySelector(`[data-id="${flashId}"]`); if(el) el.scrollIntoView({behavior:'smooth',block:'center'});},50); }
+}
+
+function escapeHtml(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function makeCard(e,catId){
+  const card=document.createElement('div'); card.className='card'+(e.id===flashId?' flash':''); card.dataset.id=e.id;
+  const notesHtml = e.notes ? ' · <span style="white-space:pre-line;">'+escapeHtml(e.notes).replace(/\n/g,'<br>')+'</span>' : '';
+  card.innerHTML=`<div class="info"><b>${escapeHtml(e.title)}</b><span>${fmtDate(e.date)} · ${e.start}-${e.end}${e.matiere?' · '+escapeHtml(e.matiere):''}${notesHtml}</span></div>`;
+  const actions=document.createElement('div'); actions.className='actions';
+  const edit=document.createElement('button'); edit.className='iconbtn'; edit.textContent='✏️';
+  edit.onclick=()=>openEventModal(e.id,catId);
+  const del=document.createElement('button'); del.className='iconbtn'; del.textContent='🗑️';
+  del.onclick=()=>{ customConfirm('Supprimer ce créneau ?',()=>{ events=events.filter(x=>x.id!==e.id); persistEventDelete(e.id); render(); }); };
+  actions.appendChild(edit); actions.appendChild(del); card.appendChild(actions);
+  return card;
+}
+
+const PASTELS=['#FFADAD','#FFD6A5','#FDFFB6','#CAFFBF','#9BF6FF','#A0C4FF','#BDB2FF','#FFC6FF','#FF6B6B','#FFA94D','#FFD43B','#69DB7C','#38D9A9','#4DABF7','#748FFC','#DA77F2','#F783AC','#E599F7','#B197FC','#91A7FF','#66D9E8','#63E6BE','#8CE99A','#FFE066'];
+const BORDER_OPTIONS=[['tresfin','Très fin'],['fin','Fin'],['moyen','Moyen'],['gros','Gros'],['tresgros','Très gros']];
+let eventDraft=null;
+
+function closeModal(){ document.getElementById('overlay').classList.remove('open'); eventDraft=null; }
+
+function syncDraftFromForm(){
+  if(!document.getElementById('f_title')) return;
+  eventDraft.title=document.getElementById('f_title').value;
+  eventDraft.matiere=document.getElementById('f_matiere').value;
+  eventDraft.categoryId=document.getElementById('f_cat').value;
+  eventDraft.date=document.getElementById('f_date').value;
+  eventDraft.start=document.getElementById('f_start').value;
+  eventDraft.end=document.getElementById('f_end').value;
+  eventDraft.recurrence=document.getElementById('f_recur').value;
+  eventDraft.notes=document.getElementById('f_notes').value;
+  const u=document.getElementById('f_until'); if(u && u.value) eventDraft.until=u.value;
+}
+
+function openEventModal(id=null, defaultCat=null){
+  editingId=id;
+  const existing = id ? events.find(e=>e.id===id) : null;
+  eventDraft = existing ? {
+    ...existing,
+    pattern: existing.pattern==='degrade'||existing.pattern==='plein' ? 'rien' : (existing.pattern || (existing.fillType==='hachure'||existing.hatched?'hachure1':'rien')),
+    degrade: existing.degrade!==undefined ? existing.degrade : (existing.pattern==='degrade'||existing.fillType==='degrade'),
+    pastelOn: existing.color ? PASTELS.includes(existing.color) : false,
+    borderW: existing.borderW || (existing.bold?'gros':'moyen'),
+    hatchW: existing.hatchW||'moyen',
+    until: existing.until || defaultUntil(existing.date),
+    untilTouched: !!existing.until
+  } : {
+    title:'', matiere:'', categoryId:defaultCat||categories[0].id, date:toISODate(weekStart),
+    start:'08:00', end:'09:00', notes:'', recurrence:'none', color:null, color2:null,
+    pattern:'rien', degrade:false, pastelOn:false, borderW:'moyen', hatchW:'moyen',
+    until: defaultUntil(toISODate(weekStart)), untilTouched:false
+  };
+  renderEventForm();
+}
+
+function isHex(v){ return /^#[0-9a-fA-F]{6}$/.test(v||''); }
+
+function swatchPreviewStyle(){
+  const base=eventDraft.color || (catOf(eventDraft.categoryId)||{color:'#4f7cff'}).color;
+  const bg=patternBg(base,eventDraft.color2,eventDraft.pattern,eventDraft.hatchW,eventDraft.degrade);
+  const border = (BORDER_W[eventDraft.borderW]||BORDER_W.moyen)+' solid rgba(0,0,0,.35)';
+  return `background:${bg};border:${border};width:36px;height:36px;border-radius:8px;display:inline-block;vertical-align:middle;`;
+}
+
+function renderEventForm(){
+  const existing = editingId ? true : false;
+  const body=document.getElementById('modalBody');
+  const catOptions = categories.map(c=>`<option value="${c.id}" ${eventDraft.categoryId===c.id?'selected':''}>${c.name}</option>`).join('');
+  body.innerHTML=`
+    <h2>${existing?'Modifier':'Ajouter'} un créneau</h2>
+    <div class="field"><label>Titre</label><input id="f_title" value="${(eventDraft.title||'').replace(/"/g,'&quot;')}" placeholder="ex: Maths, DM Physique..."></div>
+    <div class="field"><label>Matière (pour classer les devoirs)</label><input id="f_matiere" value="${eventDraft.matiere||''}" placeholder="ex: Physique"></div>
+    <div class="field"><label>Page / Catégorie</label><select id="f_cat">${catOptions}</select></div>
+    <div class="row2">
+      <div class="field"><label>Date</label><input type="date" id="f_date" value="${eventDraft.date}"></div>
+      <div class="field"><label>Récurrence</label><select id="f_recur">
+        <option value="none" ${eventDraft.recurrence==='none'?'selected':''}>Aucune</option>
+        <option value="daily" ${eventDraft.recurrence==='daily'?'selected':''}>Tous les jours</option>
+        <option value="weekly" ${eventDraft.recurrence==='weekly'?'selected':''}>Toutes les semaines</option>
+        <option value="monthly" ${eventDraft.recurrence==='monthly'?'selected':''}>Tous les mois</option>
+      </select></div>
+    </div>
+    <div class="field" id="untilWrap" style="${eventDraft.recurrence!=='none'?'':'display:none;'}"><label>Répéter jusqu'au (par défaut : fin août)</label><input type="date" id="f_until" value="${eventDraft.until||defaultUntil(eventDraft.date)}"></div>
+    <div class="row2">
+      <div class="field"><label>Début</label><input type="time" id="f_start" value="${eventDraft.start}"></div>
+      <div class="field"><label>Fin</label><input type="time" id="f_end" value="${eventDraft.end}"></div>
+    </div>
+    <div class="field">
+      <label>Style de la case</label>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="${swatchPreviewStyle()}"></span>
+        <button type="button" class="btn secondary" id="styleBtn">🎨 Modifier le style</button>
+      </div>
+    </div>
+    <div class="field"><label>Notes (optionnel)</label><textarea id="f_notes" rows="2">${eventDraft.notes||''}</textarea></div>
+    <div class="modalbtns">
+      <button class="btn secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn" onclick="saveEvent()">Enregistrer</button>
+    </div>`;
+  {
+    const recSel=document.getElementById('f_recur'), untilWrap=document.getElementById('untilWrap'), untilIn=document.getElementById('f_until'), dateIn=document.getElementById('f_date');
+    recSel.onchange=()=>{ untilWrap.style.display = recSel.value==='none' ? 'none' : ''; if(!untilIn.value) untilIn.value=defaultUntil(dateIn.value||eventDraft.date); };
+    dateIn.onchange=()=>{ if(!eventDraft.untilTouched && dateIn.value) untilIn.value=defaultUntil(dateIn.value); };
+    untilIn.oninput=()=>{ eventDraft.untilTouched=true; };
+  }
+  document.getElementById('styleBtn').onclick=()=>{ syncDraftFromForm(); renderStyleForm(); };
+  document.getElementById('overlay').classList.add('open');
+}
+
+function renderStyleForm(){
+  const body=document.getElementById('modalBody');
+  const mkSwatches=(target)=>PASTELS.map(c=>`<span class="swatch" data-c="${c}" data-t="${target}" style="background:${c};width:28px;height:28px;border-radius:7px;display:inline-block;cursor:pointer;border:2px solid ${(target==='c1'?eventDraft.color:eventDraft.color2)===c?'var(--text)':'transparent'};"></span>`).join('');
+  const hatchDensityOptions=[['tresfin','Très fin (beaucoup de traits)'],['fin','Fin'],['moyen','Moyen'],['gros','Gros'],['tresgros','Très gros (peu de traits)']];
+  const hatchSelect=`<select id="s_hatchw">${hatchDensityOptions.map(([v,l])=>`<option value="${v}" ${eventDraft.hatchW===v?'selected':''}>${l}</option>`).join('')}</select>`;
+  const borderSelect=`<select id="s_borderw">${BORDER_OPTIONS.map(([v,l])=>`<option value="${v}" ${eventDraft.borderW===v?'selected':''}>${l}</option>`).join('')}</select>`;
+  const formeIsOn = eventDraft.pattern!=='rien';
+  const formeSelect=`<select id="s_forme">
+      <option value="rien" ${eventDraft.pattern==='rien'?'selected':''}>Rien</option>
+      <option value="hachure1" ${eventDraft.pattern==='hachure1'?'selected':''}>Hachuré droite ↗</option>
+      <option value="hachure2" ${eventDraft.pattern==='hachure2'?'selected':''}>Hachuré gauche ↖</option>
+      <option value="points" ${eventDraft.pattern==='points'?'selected':''}>Points</option>
+    </select>`;
+  body.innerHTML=`
+    <h2>🎨 Style de la case</h2>
+    <div style="text-align:center;margin-bottom:14px;"><span style="${swatchPreviewStyle()}"></span></div>
+    <div class="field" style="border:1px solid var(--border);border-radius:8px;padding:10px;">
+      <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="s_pastel" style="width:auto;" ${eventDraft.pastelOn?'checked':''}> Couleur pastel</label>
+      <div id="pastelPanel" style="${eventDraft.pastelOn?'display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;':'display:none;'}">${mkSwatches('c1')}</div>
+    </div>
+    <div class="field"><label>Ou choisis une couleur précise</label>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <input type="color" id="s_customcolor" value="${eventDraft.color||'#4f7cff'}" style="width:56px;height:40px;padding:2px;flex:none;">
+        <button type="button" class="btn secondary" id="s_colorOk" style="flex:1;">OK — valider cette couleur</button>
+      </div>
+    </div>
+    <div class="field" style="border:1px solid var(--border);border-radius:8px;padding:10px;">
+      <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="s_degrade" style="width:auto;" ${eventDraft.degrade?'checked':''}> Dégradé</label>
+      <div id="c2wrap" style="${eventDraft.degrade?'margin-top:10px;':'display:none;'}">
+        <label>Deuxième couleur</label><div style="display:flex;flex-wrap:wrap;gap:6px;">${mkSwatches('c2')}</div>
+      </div>
+    </div>
+    <div class="field" style="border:1px solid var(--border);border-radius:8px;padding:10px;">
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px;">Forme</div>
+      <div class="field">${formeSelect}</div>
+      <div class="field" id="hatchWwrap" style="${formeIsOn?'':'display:none;'}"><label>Épaisseur</label>${hatchSelect}</div>
+    </div>
+    <div class="field" style="border:1px solid var(--border);border-radius:8px;padding:10px;">
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px;">Contour</div>
+      ${borderSelect}
+    </div>
+    <p class="hint" style="margin-bottom:10px;">💡 La couleur du texte s'adapte automatiquement (blanc sur fond foncé, noir sur fond clair).</p>
+    <div class="modalbtns">
+      <button type="button" class="btn secondary" id="backBtn">← Retour</button>
+    </div>`;
+  body.querySelectorAll('.swatch').forEach(sw=>{
+    sw.onclick=()=>{
+      if(sw.dataset.t==='c1'){ eventDraft.color=sw.dataset.c; }
+      else { eventDraft.color2=sw.dataset.c; }
+      pullStyleForm();
+      renderStyleForm();
+    };
+  });
+  document.getElementById('s_colorOk').onclick=()=>{
+    eventDraft.color=document.getElementById('s_customcolor').value;
+    pullStyleForm();
+    renderEventForm();
+  };
+  document.getElementById('s_pastel').onchange=()=>{ pullStyleForm(); renderStyleForm(); };
+  document.getElementById('s_degrade').onchange=()=>{ pullStyleForm(); renderStyleForm(); };
+  document.getElementById('s_forme').onchange=()=>{ pullStyleForm(); renderStyleForm(); };
+  document.getElementById('s_hatchw').onchange=()=>{ pullStyleForm(); };
+  document.getElementById('s_borderw').onchange=()=>{ pullStyleForm(); };
+  document.getElementById('backBtn').onclick=()=>{ pullStyleForm(); renderEventForm(); };
+}
+function pullStyleForm(){
+  const f=document.getElementById('s_forme'); if(f) eventDraft.pattern=f.value;
+  const hw=document.getElementById('s_hatchw'); if(hw) eventDraft.hatchW=hw.value;
+  const bw=document.getElementById('s_borderw'); if(bw) eventDraft.borderW=bw.value;
+  const dg=document.getElementById('s_degrade'); if(dg) eventDraft.degrade=dg.checked;
+  const ps=document.getElementById('s_pastel'); if(ps) eventDraft.pastelOn=ps.checked;
+}
+
+function saveEvent(){
+  syncDraftFromForm();
+  if(!eventDraft.title.trim()){ showToast('Merci de donner un titre.'); return; }
+  if(toMin(eventDraft.end)<=toMin(eventDraft.start)){ showToast("L'heure de fin doit être après le début."); return; }
+  if(eventDraft.recurrence!=='none'){
+    const u=eventDraft.until||defaultUntil(eventDraft.date);
+    if(u<eventDraft.date){ showToast('La fin de la répétition doit être après la date du créneau.'); return; }
+    eventDraft.until=u;
+  } else { eventDraft.until=null; }
+  const data={...eventDraft, title:eventDraft.title.trim(), matiere:(eventDraft.matiere||'').trim(), notes:(eventDraft.notes||'').trim()};
+  delete data.untilTouched;
+  if(editingId){
+    events=events.map(e=>e.id===editingId?{...e,...data}:e);
+    persistEventUpsert({id:editingId,...data});
+  } else {
+    data.id='local'+Date.now();
+    events.push(data);
+    persistEventUpsert(data);
+  }
+  document.getElementById('overlay').classList.remove('open'); eventDraft=null;
+  render();
+}
+
+function openAddCategory(){ openCategoryModal(null); }
+
+function openCategoryModal(existingCat){
+  let draftColor = existingCat ? existingCat.color : '#4f7cff';
+  const body=document.getElementById('modalBody');
+  function draw(){
+    const swatches=PASTELS.map(c=>`<span class="swatch" data-c="${c}" style="background:${c};width:28px;height:28px;border-radius:7px;display:inline-block;cursor:pointer;border:2px solid ${draftColor===c?'var(--text)':'transparent'};"></span>`).join('');
+    const prevName=document.getElementById('c_name')?document.getElementById('c_name').value:(existingCat?existingCat.name:'');
+    body.innerHTML=`
+      <h2>${existingCat?'Modifier la page':'Nouvelle page'}</h2>
+      <div class="field"><label>Nom</label><input id="c_name" placeholder="ex: Sport, Stage..." value="${prevName.replace(/"/g,'&quot;')}"></div>
+      <div class="field"><label>Couleur (palette pastel)</label><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">${swatches}</div></div>
+      <div class="field"><label>Ou choisis une couleur précise</label>
+        <input type="color" id="c_customcolor" value="${draftColor}" style="width:56px;height:40px;padding:2px;">
+      </div>
+      <div class="modalbtns">
+        <button type="button" class="btn secondary" onclick="closeModal()">Annuler</button>
+        <button type="button" class="btn" id="createBtn">${existingCat?'Enregistrer':'Créer'}</button>
+      </div>`;
+    body.querySelectorAll('.swatch').forEach(sw=>{ sw.onclick=()=>{ draftColor=sw.dataset.c; draw(); }; });
+    document.getElementById('c_customcolor').oninput=(e)=>{ draftColor=e.target.value; };
+    document.getElementById('createBtn').onclick=()=>{
+      draftColor=document.getElementById('c_customcolor').value||draftColor;
+      saveCategory(draftColor, existingCat?existingCat.id:null);
+    };
+  }
+  draw();
+  document.getElementById('overlay').classList.add('open');
+}
+function saveCategory(color, editId){
+  const nameEl=document.getElementById('c_name');
+  const name=nameEl?nameEl.value.trim():'';
+  if(!name){ showToast('Donne un nom à la page.'); return; }
+  let targetId;
+  if(editId){
+    const cat=categories.find(c=>c.id===editId);
+    if(cat){ cat.name=name; cat.color=color||cat.color; }
+    targetId=editId;
+  } else {
+    targetId='c'+Date.now();
+    categories.push({id:targetId,name,color:color||'#4f7cff'});
+  }
+  try{ persistCategories(); }catch(e){ console.error(e); }
+  document.getElementById('overlay').classList.remove('open');
+  page=targetId; render();
+}
+
+document.getElementById('overlay').addEventListener('click',e=>{ if(e.target.id==='overlay') closeModal(); });
+
+initSync();
+</script>
+</body>
+</html>
